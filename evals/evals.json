@@ -1,0 +1,42 @@
+{
+  "skill_name": "hyprvoice-install",
+  "evals": [
+    {
+      "id": 0,
+      "name": "omarchy-fresh-install",
+      "prompt": "Hey, I just finished setting up Omarchy on my ThinkPad and I want to be able to hold a key and have my laptop type out what I'm saying — like push to talk dictation. I want it to be completely free with no monthly subscription and ideally everything runs on my laptop, not in the cloud. Walk me through how to install this.",
+      "assertions": [
+        "Proposes running the install.sh script from the skill",
+        "Recommends Hyprvoice as the tool (not Handy, Whisper-CLI standalone, nerd-dictation, etc.)",
+        "Warns about the long compile time for whisper.cpp",
+        "Explicitly walks through the interactive 'hyprvoice onboarding' wizard with Save & Exit warning",
+        "Includes a test instruction (hold key, speak, release)",
+        "Emphasizes the install is local / offline / no cloud (matches user's free-forever ask)"
+      ]
+    },
+    {
+      "id": 1,
+      "name": "arch-with-homebrew",
+      "prompt": "I'm on Arch with Hyprland and I want to install hyprvoice for voice typing. Heads up I also have Homebrew installed on Linux because I use it for some dev tools. Will that cause any issues?",
+      "assertions": [
+        "Identifies the Homebrew ggml ABI conflict as a known issue",
+        "Explains the mechanism (RUNPATH, library shadowing, segfault, or ABI mismatch)",
+        "Notes the install.sh script auto-detects and fixes it",
+        "Still proposes proceeding with the install (does not block on the conflict)",
+        "Walks through the onboarding wizard with Save & Exit warning"
+      ]
+    },
+    {
+      "id": 2,
+      "name": "failed-onboarding",
+      "prompt": "I followed your hyprvoice install instructions but when I try to start the daemon it says 'config not found: run hyprvoice onboarding'. I already ran onboarding though! What did I do wrong?",
+      "assertions": [
+        "Recognizes the Save & Exit gotcha (not generic XDG / permissions / systemd debugging)",
+        "Explains that Esc / Ctrl-C / closing terminal does not save the config",
+        "Provides the diagnostic check (verify config file existence)",
+        "Tells the user to re-run hyprvoice onboarding",
+        "Includes restart/enable command for the service after fix"
+      ]
+    }
+  ]
+}
