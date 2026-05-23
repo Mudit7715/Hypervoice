@@ -1,6 +1,30 @@
 # Hyprvoice troubleshooting
 
-The five issues you are most likely to hit, in order of likelihood. Each has the symptom, the root cause, and the exact fix.
+The issues you are most likely to hit, in order of likelihood. Each has the symptom, the root cause, and the exact fix.
+
+## 0. Long sentences get typed twice (the duplication bug)
+
+**Symptom:** You speak one sentence, but for long transcriptions (~150+ characters) the text shows up twice. Short transcriptions appear once and work normally. Looking carefully, the first paste is often **truncated** mid-word and the full text follows immediately after.
+
+**Cause:** The default `[injection]` backend order is `["ydotool", "wtype", "clipboard"]`. `ydotool` types one keystroke at a time via the kernel's `uinput` interface — at ~30-50 chars/sec it is **too slow** to finish long transcriptions within its 5-second timeout. The daemon kills it mid-paste and falls back to `wtype` (which uses Wayland's instant virtual-keyboard protocol). `wtype` then types the full text. The user sees both attempts: the partial ydotool output + the complete wtype output.
+
+**Diagnose:**
+
+```bash
+journalctl --user -u hyprvoice --since "10 minutes ago" --no-pager | grep -E "Injection|failed"
+```
+
+If you see `Injection: ydotool failed: signal: killed, trying next backend` followed by `Injection: success via wtype`, you have this bug.
+
+**Fix:** Put `wtype` first in the backend list. `wtype` is instant for any length, so the fallback path never triggers.
+
+```bash
+sed -i 's/backends = \["ydotool", "wtype", "clipboard"\]/backends = ["wtype", "ydotool", "clipboard"]/' ~/.config/hyprvoice/config.toml
+```
+
+The daemon hot-reloads the config — no restart needed. Test with a long sentence; it should appear once, instantly.
+
+**Why not just remove `ydotool`?** `wtype` does not work in Xwayland windows (Slack desktop, many Electron apps). Keeping `ydotool` as a fallback preserves dictation in those apps. Long-text duplication only happens when `ydotool` is the **primary** — as a fallback, it only runs when `wtype` fails, which is normally in Xwayland-only apps where you'd rarely paste 200-char essays anyway.
 
 ## 1. `whisper-cli failed: signal: segmentation fault (core dumped)`
 

@@ -174,6 +174,33 @@ else
 fi
 
 # ---------------------------------------------------------------------------
+# Step 10 — Patch injection backend order if onboarding already ran (idempotent)
+#
+# Why: the default backend order is ["ydotool", "wtype", "clipboard"]. ydotool
+# types one keystroke at a time via uinput, which is slow — for long
+# transcriptions (>~130 chars) it exceeds its 5s timeout. The daemon kills it
+# mid-paste and falls back to wtype, which retypes the full text. The user sees
+# duplicated output (partial first paste + full second paste).
+#
+# Fix: put wtype (instant Wayland virtual-keyboard protocol) first. ydotool
+# remains as the Xwayland-compatible fallback for legacy apps.
+# ---------------------------------------------------------------------------
+CONFIG_TOML="$HOME/.config/hyprvoice/config.toml"
+if [ -f "$CONFIG_TOML" ]; then
+  step "Patching injection backend order in config.toml"
+  if grep -qF 'backends = ["ydotool", "wtype", "clipboard"]' "$CONFIG_TOML"; then
+    sed -i 's/backends = \["ydotool", "wtype", "clipboard"\]/backends = ["wtype", "ydotool", "clipboard"]/' "$CONFIG_TOML"
+    c_green "  Reordered: backends = [\"wtype\", \"ydotool\", \"clipboard\"]"
+    c_green "  Fixes long-text duplication caused by ydotool timeout + fallback to wtype."
+  else
+    c_green "  Backend order already non-default — leaving config untouched."
+  fi
+else
+  c_yel "  config.toml does not exist yet — re-run this script ONCE after onboarding"
+  c_yel "  to apply the long-text duplication fix (or apply manually, see ONE MORE STEP below)."
+fi
+
+# ---------------------------------------------------------------------------
 # Done
 # ---------------------------------------------------------------------------
 echo
@@ -189,9 +216,14 @@ echo "  3. Voice Model           -> $WHISPER_MODEL"
 echo "  4. LLM post-processing   -> disabled (keep it lifetime-free)"
 echo "  5. Final screen          -> 'Save & Exit'  (NOT Esc/Ctrl-C — that loses the config)"
 echo
+echo "Then apply the long-text-duplication fix (one-liner — or re-run this script):"
+echo "  sed -i 's/backends = \\[\"ydotool\", \"wtype\", \"clipboard\"\\]/backends = [\"wtype\", \"ydotool\", \"clipboard\"]/' ~/.config/hyprvoice/config.toml"
+echo
 echo "Then enable the daemon:"
 echo "  systemctl --user enable --now hyprvoice.service"
 echo
 echo "Test:"
-echo "  Open any text field, hold $HYPR_KEY, speak, release. Text should auto-type."
+echo "  Open any text field, hold $HYPR_KEY, speak a LONG sentence (50+ words),"
+echo "  release. Text should appear ONCE, instantly. If it appears twice, the"
+echo "  backend-order patch above didn't apply — re-run it manually."
 echo

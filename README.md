@@ -18,10 +18,14 @@ hyprvoice onboarding
 # Voice Model → large-v3-turbo
 # At the final screen, select "Save & Exit" (NOT Esc / Ctrl-C — that loses the config)
 
+# Apply the long-text-duplication fix — either rerun the script (it's idempotent
+# and patches an existing config) or run this one-liner:
+sed -i 's/backends = \["ydotool", "wtype", "clipboard"\]/backends = ["wtype", "ydotool", "clipboard"]/' ~/.config/hyprvoice/config.toml
+
 systemctl --user enable --now hyprvoice.service
 ```
 
-Test: open any text field, hold **SUPER + R**, speak, release.
+Test: open any text field, hold **SUPER + R**, speak a long sentence (50+ words), release. The text should appear once, instantly.
 
 ## Install via Claude Code (as a skill)
 
@@ -68,6 +72,7 @@ The script handles the other 99%. The wizard is the last 30 seconds.
 ## Known issues (auto-fixed by the script)
 
 - **Homebrew `ggml` ABI conflict.** If you have Homebrew installed with an old `ggml` formula, `whisper-cli` segfaults at runtime due to RUNPATH precedence between Homebrew's `libggml.so` and Arch's `libggml-git`. The script detects this and runs `brew upgrade ggml` to align versions.
+- **Long sentences typed twice.** The default `[injection]` backend order puts `ydotool` first. `ydotool` types one keystroke at a time via `uinput` and is too slow to finish long transcriptions within its 5s timeout — the daemon kills it mid-paste and falls back to `wtype`, which retypes the full text. The script reorders to `["wtype", "ydotool", "clipboard"]` so `wtype` (instant Wayland virtual keyboard) is primary. Re-run the script after `hyprvoice onboarding` to apply the patch, or use the inline `sed` one-liner above.
 - **Sudo timeout during long compile.** `whisper.cpp` compiles from source and runs a long test suite — total 5-15 min. Sudo's default cache is ~5 min, so the install may re-prompt mid-build. The script keeps a background sudo-refresh loop alive to prevent this.
 - **Stale Omarchy mirror.** If you see `failed retrieving file 'openblas-*.pkg.tar.zst' ... 404`, run `sudo pacman -Syu` first to refresh.
 

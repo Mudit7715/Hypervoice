@@ -1,6 +1,6 @@
 ---
 name: hyprvoice-install
-description: Install Hyprvoice push-to-talk speech-to-text on Omarchy / Arch + Hyprland. Use when the user wants offline voice dictation on Linux, hold-a-key-to-talk transcription, local Whisper voice typing, or asks "how do I get speech to text on my Arch / Omarchy / Hyprland laptop". Also triggers on "voice typing", "dictation", "whisper push to talk", "voice to text Linux", or anyone wanting a free lifetime alternative to SuperWhisper / Wispr Flow on Linux. Provides a one-shot installer script that handles AUR packages, whisper.cpp + model download, ydotool setup, the Hyprland keybind, and bakes in fixes for the Homebrew ggml ABI conflict and the onboarding Save-and-Exit gotcha. Guides the user through the one interactive step that cannot be automated.
+description: Install Hyprvoice push-to-talk speech-to-text on Omarchy / Arch + Hyprland. Use when the user wants offline voice dictation on Linux, hold-a-key-to-talk transcription, local Whisper voice typing, or asks "how do I get speech to text on my Arch / Omarchy / Hyprland laptop". Also triggers on "voice typing", "dictation", "whisper push to talk", "voice to text Linux", or anyone wanting a free lifetime alternative to SuperWhisper / Wispr Flow on Linux. Provides a one-shot installer script that handles AUR packages, whisper.cpp + model download, ydotool setup, the Hyprland keybind, and bakes in fixes for the Homebrew ggml ABI conflict, the onboarding Save-and-Exit gotcha, AND the long-text duplication caused by the default backend order putting slow ydotool ahead of fast wtype. Guides the user through the one interactive step that cannot be automated.
 ---
 
 # Install Hyprvoice push-to-talk on Omarchy / Arch + Hyprland
@@ -81,6 +81,16 @@ The gotcha is real: if the wizard exits without hitting "Save & Exit", no config
 ```bash
 ls ~/.config/hyprvoice/config.toml && echo "Config saved — good to go."
 ```
+
+### Step 3.5 — Patch the injection backend order (fixes long-text duplication)
+
+Onboarding writes the default `backends = ["ydotool", "wtype", "clipboard"]`. `ydotool` is slow (uinput, one keystroke at a time) — long transcriptions (~150+ chars) exceed its 5s timeout, the daemon kills it mid-paste, falls back to `wtype`, and the user sees the text twice (partial first paste + full second paste). Reorder so `wtype` is primary:
+
+```
+! sed -i 's/backends = \["ydotool", "wtype", "clipboard"\]/backends = ["wtype", "ydotool", "clipboard"]/' ~/.config/hyprvoice/config.toml
+```
+
+Or simply re-run `bash scripts/install.sh` — it detects an existing config and applies this patch automatically. `wtype` is instant and works in all native Wayland apps; `ydotool` stays in the list as a fallback for Xwayland apps (Slack desktop, many Electron apps). The daemon hot-reloads the config — no restart needed.
 
 ### Step 4 — Enable the daemon
 
